@@ -1,0 +1,11 @@
+{
+    "appId": "com.parkeunbin.frame",
+    "appName": "💖 Bining 💖",
+    "webDir": "www",
+    "server": {
+        "androidScheme": "http"
+    },
+    "android": {
+        "allowMixedContent": false
+    }
+}
