@@ -24,6 +24,8 @@ A minimalist, multi-device responsive digital frame & fan app dedicated to Park 
 - **Android** — APK 설치 (Capacitor 기반)
 - **Windows** — 포터블 EXE, 설치 없이 실행 (Electron 기반, 화면보호기 스타일 전체화면)
 
+사용 환경: Windows·태블릿 전자액자용으로 화면 전체를 채우는 적응형입니다. 스마트폰에서도 실행할 수 있지만, 폰 세로 화면 전용으로 최적화된 앱은 아닙니다.
+
 ## 다운로드
 
 최신 빌드는 토렌트다이아 사이트와 이 GitHub 레포를 통해 배포됩니다.
