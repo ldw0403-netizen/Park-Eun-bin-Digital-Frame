@@ -1,8 +1,8 @@
 {
   "name": "euniverse-portable",
   "productName": "EUNIers",
-  "version": "2.2.2",
-  "description": "은니버스(EUNIers) v2.2.2 — Park Eun Bin 팬 앱 포터블 (화면보호기 스타일)",
+  "version": "2.2.3",
+  "description": "은니버스(EUNIers) v2.2.3 — Park Eun Bin 팬 앱 포터블 (화면보호기 스타일)",
   "main": "main.js",
   "author": "EUNIVerse",
   "license": "Proprietary",
