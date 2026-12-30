@@ -1,6 +1,7 @@
 'use strict';
-/* 은니버스(EUNIers) v2.2.4 — Windows 포터블/설치형(화면보호기 스타일) Electron 메인 프로세스
- * - v2.2.4: 실행 시 자동 업데이트 체크(배너) + 설치형은 새 설치 파일 다운로드 후 실행
+/* 은니버스(EUNIers) v2.2.6 — Windows 포터블/설치형(화면보호기 스타일) Electron 메인 프로세스
+ * - v2.2.6: 실행 시 자동 업데이트 체크(배너) + 설치형·포터블 모두 앱 내부 다운로드 후 실행
+ *   (릴리즈 페이지/브라우저로 나가지 않음. 포터블은 새 파일을 받아 실행하고 기존 앱 종료)
  *   포터블/설치형 구분은 asar 안 build-flavor.json {flavor:'portable'|'installer'}
  *
  * - 설치 불필요: 폴더 압축 해제 후 EUNIers.exe 실행
@@ -65,7 +66,7 @@ function createWindow() {
     minWidth: 360, minHeight: 240,
     backgroundColor: '#0b0b10',
     autoHideMenuBar: true,               // 메뉴바 숨김(Alt로 열림)
-    title: '💖EUNIVerse⭐ v2.2.5',
+    title: '💖EUNIVerse⭐ v2.2.6',
     icon: path.join(APP_ROOT, 'app_icon.png'),   /* v2.0.4: APK 홈 아이콘(APK ic_launcher 432px→256px) — 작업표시줄·창 아이콘. UI의 hero_logo.png(1024×338 배너)는 그대로 */
     fullscreen: true,                    // v2.0.3: 실행 시 화면보호기 모드(제목표시줄·작업표시줄 없음)
     fullscreenable: true,
@@ -155,7 +156,6 @@ function wireIpc() {
         return {
           ok: true,
           tag: j.tag_name || '',
-          htmlUrl: j.html_url || '',
           assets: (Array.isArray(j.assets) ? j.assets : []).map(a => ({
             name: a.name, url: a.browser_download_url, size: a.size,
           })),
@@ -163,9 +163,15 @@ function wireIpc() {
       } finally { clearTimeout(t); }
     } catch { return { ok: false, status: 0 }; }
   });
-  /* v2.2.4: 설치형 자동 업데이트 — 새 설치 파일(.exe)을 다운로드 폴더에 받아 실행한다.
-     GitHub 릴리즈 자산 호스트만 허용, 진행률은 euni:update-progress 이벤트로 렌더러 배너에 표시. */
-  ipcMain.handle('euni:download-update', async (_e, url, name) => {
+  /* v2.2.6: 자동 업데이트 내부 처리 — 설치형·포터블 모두 새 .exe를 앱 안에서 받아 실행한다.
+     릴리즈 페이지/브라우저로 나가지 않는다. GitHub 릴리즈 자산 호스트만 허용하고,
+     진행률은 euni:update-progress 이벤트로 렌더러 배너에 표시한다.
+     - 설치형: 다운로드 폴더에 받은 Setup.exe 실행 (설치기가 기존 앱 종료 후 덮어씀)
+     - 포터블: 실행 중인 자기 파일은 덮어쓸 수 없으므로 버전명 새 파일을
+       다운로드 폴더의 EUNIVers-update 에 받고, 기존 앱 종료를 기다리는 도우미가
+       새 파일을 실행한다. 구 파일은 그대로 남으니 사용자가 지우면 된다. */
+  ipcMain.handle('euni:download-update', async (_e, url, name, expectedSize) => {
+    let partPath = '';
     try {
       const u = new URL(String(url));
       const hostOk = u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com');
@@ -176,25 +182,54 @@ function wireIpc() {
       const dir = path.join(app.getPath('downloads'), 'EUNIVers-update');
       fs.mkdirSync(dir, { recursive: true });
       const dest = path.join(dir, safeName);
+      partPath = dest + '.part';
+      try { fs.rmSync(partPath, { force: true }); } catch {}
       const r = await net.fetch(u.href, { headers: { 'user-agent': 'EUNIVers' } });
       if (!r.ok || !r.body) return { ok: false, error: 'http-' + r.status };
-      const total = Number(r.headers.get('content-length')) || 0;
+      const total = Number(r.headers.get('content-length')) || Number(expectedSize) || 0;
       let received = 0;
-      const ws = fs.createWriteStream(dest);
+      const ws = fs.createWriteStream(partPath);
       const reader = r.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        received += value.length;
-        if (!ws.write(Buffer.from(value))) await new Promise(res => ws.once('drain', res));
-        if (win && !win.isDestroyed()) {
-          win.webContents.send('euni:update-progress', { received, total });
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.length;
+          if (!ws.write(Buffer.from(value))) await new Promise(res => ws.once('drain', res));
+          if (win && !win.isDestroyed()) {
+            win.webContents.send('euni:update-progress', { received, total });
+          }
         }
+        await new Promise((res, rej) => { ws.end(res); ws.on('error', rej); });
+      } catch (e) {
+        try { ws.destroy(); } catch {}
+        throw e;
       }
-      await new Promise((res, rej) => { ws.end(res); ws.on('error', rej); });
-      const openErr = await shell.openPath(dest);
-      return openErr ? { ok: false, error: openErr, path: dest } : { ok: true, path: dest };
+      const want = Number(expectedSize) || total;
+      if (!received || (want > 0 && received !== want)) {
+        try { fs.rmSync(partPath, { force: true }); } catch {}
+        return { ok: false, error: 'size-mismatch' };
+      }
+      fs.renameSync(partPath, dest); partPath = '';
+      if (BUILD_FLAVOR === 'installer') {
+        const openErr = await shell.openPath(dest);
+        return openErr ? { ok: false, error: openErr, path: dest } : { ok: true, path: dest };
+      }
+      /* 포터블: 기존 앱이 완전히 종료된 뒤 새 파일을 실행해야 단일 인스턴스 잠금과
+         캐시 교체가 충돌하지 않는다. 경로는 환경변수로 넘겨 따옴표 문제를 없앤다. */
+      const helper = require('child_process').spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command',
+         'Wait-Process -Id ' + process.pid + ' -ErrorAction SilentlyContinue; '
+         + 'Start-Process -FilePath $env:EUNI_UPDATE_EXE'],
+        { detached: true, stdio: 'ignore', windowsHide: true,
+          env: Object.assign({}, process.env, { EUNI_UPDATE_EXE: dest }) });
+      if (!helper.pid) return { ok: false, error: 'helper-spawn', path: dest };
+      helper.unref();
+      setTimeout(() => app.quit(), 900);   /* 렌더러 토스트가 뜬 뒤 종료 → 도우미가 새 버전 실행 */
+      return { ok: true, path: dest, restarting: true };
     } catch (e) {
+      if (partPath) { try { fs.rmSync(partPath, { force: true }); } catch {} }
       return { ok: false, error: String(e && e.message || e) };
     }
   });
