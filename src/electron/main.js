@@ -1,5 +1,7 @@
 'use strict';
-/* 은니버스(EUNIers) v2.0.6 — Windows 포터블(화면보호기 스타일) Electron 메인 프로세스
+/* 은니버스(EUNIers) v2.2.4 — Windows 포터블/설치형(화면보호기 스타일) Electron 메인 프로세스
+ * - v2.2.4: 실행 시 자동 업데이트 체크(배너) + 설치형은 새 설치 파일 다운로드 후 실행
+ *   포터블/설치형 구분은 asar 안 build-flavor.json {flavor:'portable'|'installer'}
  *
  * - 설치 불필요: 폴더 압축 해제 후 EUNIers.exe 실행
  * - 데이터(설정·캐시·로그)는 앱 폴더 안 data/ 에만 저장 → 폴더 통째로 이동·삭제하면 흔적 없음
@@ -23,14 +25,24 @@ const fs = require('fs');
    기본 userData(%APPDATA%/...) 대신 exe 옆 폴더를 써서 USB/폴더 이동 시 설정이 함께 간다. */
 const isPackaged = app.isPackaged;
 const appDir = isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
-const dataDir = path.join(appDir, 'data');
-for (const sub of ['Cache', 'Code Cache', 'GPUCache', 'Local Storage', 'Session Storage', 'Session', 'logs', 'Crashpad']) {
-  fs.mkdirSync(path.join(dataDir, sub), { recursive: true });
+/* v2.2.4: 포터블/설치형 구분 — build-flavor.json은 asar 루트(main.js 옆)에 빌드 때 심는다.
+   설치형은 Program Files 등 쓰기 불가 위치에 깔릴 수 있어 userData를 기본 위치(%APPDATA%)로 두고,
+   포터블만 기존처럼 exe 옆 data/에 격리한다. */
+let BUILD_FLAVOR = 'portable';
+try {
+  const fj = JSON.parse(fs.readFileSync(path.join(__dirname, 'build-flavor.json'), 'utf8'));
+  if (fj && fj.flavor === 'installer') BUILD_FLAVOR = 'installer';
+} catch {}
+if (BUILD_FLAVOR === 'portable') {
+  const dataDir = path.join(appDir, 'data');
+  for (const sub of ['Cache', 'Code Cache', 'GPUCache', 'Local Storage', 'Session Storage', 'Session', 'logs', 'Crashpad']) {
+    fs.mkdirSync(path.join(dataDir, sub), { recursive: true });
+  }
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', path.join(dataDir, 'Session'));
+  app.setPath('logs', path.join(dataDir, 'logs'));
+  app.setPath('crashDumps', path.join(dataDir, 'Crashpad'));
 }
-app.setPath('userData', dataDir);
-app.setPath('sessionData', path.join(dataDir, 'Session'));
-app.setPath('logs', path.join(dataDir, 'logs'));
-app.setPath('crashDumps', path.join(dataDir, 'Crashpad'));
 
 /* ---------- 보안 기본값 ---------- */
 app.commandLine.appendSwitch('disable-features', 'MediaRouter');   // Chromecast 팝업 억제
@@ -43,7 +55,7 @@ protocol.registerSchemesAsPrivileged([
 const APP_ROOT = __dirname;   /* 패키지: resources/app 안에 위치 */
 /* v2.0.6: euni.netGet으로 대신 조회할 수 있는 외부 API 호스트(화이트리스트) — ip-api.com 추가 */
 const NET_HOSTS = new Set(['ipwho.is', 'get.geojs.io', 'ipapi.co', 'ipinfo.io', 'ip-api.com',
-  'api.bigdatacloud.net', 'api.open-meteo.com', 'geocoding-api.open-meteo.com', 'apis.data.go.kr']);
+  'api.bigdatacloud.net', 'api.open-meteo.com', 'geocoding-api.open-meteo.com', 'apis.data.go.kr', 'api.github.com']);
 let win = null;
 let psBlockerId = null;
 
@@ -53,7 +65,7 @@ function createWindow() {
     minWidth: 360, minHeight: 240,
     backgroundColor: '#0b0b10',
     autoHideMenuBar: true,               // 메뉴바 숨김(Alt로 열림)
-    title: '💖EUNIVerse⭐ v2.0.6',
+    title: '💖EUNIVerse⭐ v2.2.4',
     icon: path.join(APP_ROOT, 'app_icon.png'),   /* v2.0.4: APK 홈 아이콘(APK ic_launcher 432px→256px) — 작업표시줄·창 아이콘. UI의 hero_logo.png(1024×338 배너)는 그대로 */
     fullscreen: true,                    // v2.0.3: 실행 시 화면보호기 모드(제목표시줄·작업표시줄 없음)
     fullscreenable: true,
@@ -126,6 +138,65 @@ function wireIpc() {
         return { ok: r.ok, status: r.status, body: body.slice(0, 262144) };
       } finally { clearTimeout(t); }
     } catch { return { ok: false, status: 0, body: '' }; }
+  });
+  /* v2.2.4: 자동 업데이트 — GitHub 릴리즈 최신 조회(전용 IPC).
+     netGet 본문 256KB 절단에 걸리지 않게 메인에서 파싱해 필요한 필드만 돌려준다. */
+  ipcMain.handle('euni:get-flavor', () => BUILD_FLAVOR);
+  ipcMain.handle('euni:update-check', async () => {
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 12000);
+      try {
+        const r = await net.fetch(
+          'https://api.github.com/repos/ldw0403-netizen/Park-Eun-bin-Digital-Frame/releases/latest',
+          { signal: ac.signal, headers: { accept: 'application/vnd.github+json', 'user-agent': 'EUNIVers' } });
+        if (!r.ok) return { ok: false, status: r.status };
+        const j = await r.json();
+        return {
+          ok: true,
+          tag: j.tag_name || '',
+          htmlUrl: j.html_url || '',
+          assets: (Array.isArray(j.assets) ? j.assets : []).map(a => ({
+            name: a.name, url: a.browser_download_url, size: a.size,
+          })),
+        };
+      } finally { clearTimeout(t); }
+    } catch { return { ok: false, status: 0 }; }
+  });
+  /* v2.2.4: 설치형 자동 업데이트 — 새 설치 파일(.exe)을 다운로드 폴더에 받아 실행한다.
+     GitHub 릴리즈 자산 호스트만 허용, 진행률은 euni:update-progress 이벤트로 렌더러 배너에 표시. */
+  ipcMain.handle('euni:download-update', async (_e, url, name) => {
+    try {
+      const u = new URL(String(url));
+      const hostOk = u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com');
+      const safeName = path.basename(String(name || 'EUNIVers_Setup.exe')).replace(/[^\w.\-]/g, '_');
+      if (u.protocol !== 'https:' || !hostOk || !/\.exe$/i.test(safeName)) {
+        return { ok: false, error: 'bad-url' };
+      }
+      const dir = path.join(app.getPath('downloads'), 'EUNIVers-update');
+      fs.mkdirSync(dir, { recursive: true });
+      const dest = path.join(dir, safeName);
+      const r = await net.fetch(u.href, { headers: { 'user-agent': 'EUNIVers' } });
+      if (!r.ok || !r.body) return { ok: false, error: 'http-' + r.status };
+      const total = Number(r.headers.get('content-length')) || 0;
+      let received = 0;
+      const ws = fs.createWriteStream(dest);
+      const reader = r.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.length;
+        if (!ws.write(Buffer.from(value))) await new Promise(res => ws.once('drain', res));
+        if (win && !win.isDestroyed()) {
+          win.webContents.send('euni:update-progress', { received, total });
+        }
+      }
+      await new Promise((res, rej) => { ws.end(res); ws.on('error', rej); });
+      const openErr = await shell.openPath(dest);
+      return openErr ? { ok: false, error: openErr, path: dest } : { ok: true, path: dest };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
   });
 }
 

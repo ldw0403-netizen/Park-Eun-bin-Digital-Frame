@@ -712,7 +712,7 @@
       </div>
       <div class="card">
         <h3 data-i18n="infoCard">ℹ️ 앱 정보</h3>
-        <div class="info-line">💖EUNIVerse⭐ <b id="verText">v2.2.3</b><span data-i18n-html="infoRest"> · Park Eun Bin Official Fan App &amp; Digital Frame<br>사진 제공: 내장 아카이브 4,461장 + 기기 사진<br>BGM: 기본 앨범 170곡 내장 + 사용자 플레이리스트(기기/URL/Firebase)<br>채팅: Firebase 실시간 서버 연동</span></div>
+        <div class="info-line">💖EUNIVerse⭐ <b id="verText">v2.2.4</b><span data-i18n-html="infoRest"> · Park Eun Bin Official Fan App &amp; Digital Frame<br>사진 제공: 내장 아카이브 4,461장 + 기기 사진<br>BGM: 기본 앨범 170곡 내장 + 사용자 플레이리스트(기기/URL/Firebase)<br>채팅: Firebase 실시간 서버 연동</span></div>
         <div class="row" style="margin-top:12px;">
           <div><div class="lab" data-i18n="updateLab">업데이트</div><div class="sub" data-i18n="updateSub">GitHub 릴리즈에서 최신 버전을 확인합니다</div></div>
           <button class="sbtn pink" id="btnUpdateCheck" data-i18n="updateCheck">업데이트 확인</button>
@@ -856,7 +856,7 @@ window.addEventListener('unhandledrejection', function(e){
    (Global: ko/en/zh/ja · 실시간 채팅 알람 뱃지 + 글래스 드로어)
    ================================================================ */
 /* v2.0.2: 반응형 전면 적용 — 모든 Android 휴대폰·태블릿 화면 적응형 레이아웃 (기존 기능·날씨 로직 유지) */
-const APP_VERSION = '2.2.3';   /* v2.0.6: WinRT Geolocator 버그 수정(PositionStatus·AsTask) + OS 위치 5분 캐시 + IP 제공자 7곳 교차 검증 · v2.0.5: 위치 폴백 체인 구조 */
+const APP_VERSION = '2.2.4';   /* v2.0.6: WinRT Geolocator 버그 수정(PositionStatus·AsTask) + OS 위치 5분 캐시 + IP 제공자 7곳 교차 검증 · v2.0.5: 위치 폴백 체인 구조 */
 const CAFE_URL = 'https://cafe.daum.net/parkeunbinofficial/aPW7';
 /* v1.9.2: aPW7은 calendar(boardType=Q) 게시판 — 모바일 JSON API 베이스 URL 신설 */
 const CAFE_M_URL = 'https://m.cafe.daum.net/parkeunbinofficial/aPW7';
@@ -964,7 +964,7 @@ const I18N = {
     fadeToast: '사진 전환 간격: {n}초',
     wakeCard: '🔋 화면', wakeLab: '화면 자동 꺼짐 방지', wakeSub: 'Wake Lock — 디지털 프레임 사용에 권장',
     wakeOnToast: '화면 자동 꺼짐을 방지합니다', wakeOffToast: '화면 자동 꺼짐 방지를 해제합니다',
-    infoCard: 'ℹ️ 앱 정보', updateLab: '업데이트', updateSub: 'GitHub 릴리즈에서 최신 버전을 확인합니다', updateCheck: '업데이트 확인', updateChecking: '업데이트 확인 중…', updateLatest: '최신 버전입니다 🌸', updateNewFmt: '새 버전 {s}가 있습니다. 다운로드 페이지를 열까요?', updateFail: '업데이트 확인에 실패했습니다. 네트워크를 확인해 주세요',
+    infoCard: 'ℹ️ 앱 정보', updateLab: '업데이트', updateSub: 'GitHub 릴리즈에서 최신 버전을 확인합니다', updateCheck: '업데이트 확인', updateChecking: '업데이트 확인 중…', updateLatest: '최신 버전입니다 🌸', updateNewFmt: '새 버전 {s}가 있습니다. 다운로드 페이지를 열까요?', updateFail: '업데이트 확인에 실패했습니다. 네트워크를 확인해 주세요', updateBannerFmt: '새 버전 {s}가 나왔어요 🌸', updateInstall: '지금 설치', updateDownloadingFmt: '새 버전 다운로드 중… {p}%', updateDlFail: '다운로드에 실패했습니다. 릴리즈 페이지를 열게요', updateReady: '다운로드 완료 — 설치 화면을 열었어요', updatePerm: '설치 권한을 허용한 뒤 배너를 다시 눌러 주세요',
     infoRest: ' · Park Eun Bin Official Fan App &amp; Digital Frame<br>사진 제공: 내장 아카이브 4,461장 + 기기 사진<br>BGM: 기본 앨범 170곡 내장 + 사용자 플레이리스트(기기/URL/Firebase)<br>채팅: Firebase 실시간 서버 연동',
     /* v2.0.4: 제작자 문의 */
     contactCard: '💌 제작자 문의', contactIdLab: '아이디', contactMailLab: '이메일', contactTgLab: '텔레그램',
@@ -1078,7 +1078,7 @@ const I18N = {
     fadeToast: 'Transition interval: {n}s',
     wakeCard: '🔋 Screen', wakeLab: 'Keep screen awake', wakeSub: 'Wake Lock — recommended for frame use',
     wakeOnToast: 'Screen will stay awake', wakeOffToast: 'Wake lock released',
-    infoCard: 'ℹ️ About', updateLab: 'Update', updateSub: 'Check the latest version on GitHub Releases', updateCheck: 'Check for updates', updateChecking: 'Checking for updates…', updateLatest: 'You are on the latest version 🌸', updateNewFmt: 'Version {s} is available. Open the download page?', updateFail: 'Update check failed. Please check your network',
+    infoCard: 'ℹ️ About', updateLab: 'Update', updateSub: 'Check the latest version on GitHub Releases', updateCheck: 'Check for updates', updateChecking: 'Checking for updates…', updateLatest: 'You are on the latest version 🌸', updateNewFmt: 'Version {s} is available. Open the download page?', updateFail: 'Update check failed. Please check your network', updateBannerFmt: 'Version {s} is out 🌸', updateInstall: 'Install now', updateDownloadingFmt: 'Downloading update… {p}%', updateDlFail: 'Download failed. Opening the release page', updateReady: 'Download complete — installer opened', updatePerm: 'Allow install permission, then tap the banner again',
     infoRest: ' · Park Eun Bin Official Fan App &amp; Digital Frame<br>Photos: 4,461-image built-in archive + device photos<br>BGM: 170-track built-in album + your playlist (device/URL/Firebase)<br>Chat: Firebase realtime',
     /* v2.0.4: Contact the creator */
     contactCard: '💌 Contact', contactIdLab: 'ID', contactMailLab: 'Email', contactTgLab: 'Telegram',
@@ -1193,7 +1193,7 @@ const I18N = {
     fadeToast: '切换间隔：{n}秒',
     wakeCard: '🔋 屏幕', wakeLab: '防止屏幕自动关闭', wakeSub: 'Wake Lock——数码相框使用推荐',
     wakeOnToast: '将防止屏幕自动关闭', wakeOffToast: '已解除屏幕常亮',
-    infoCard: 'ℹ️ 应用信息', updateLab: '更新', updateSub: '在 GitHub Releases 查看最新版本', updateCheck: '检查更新', updateChecking: '正在检查更新…', updateLatest: '已是最新版本 🌸', updateNewFmt: '新版本 {s} 已发布。要打开下载页面吗？', updateFail: '检查更新失败，请确认网络',
+    infoCard: 'ℹ️ 应用信息', updateLab: '更新', updateSub: '在 GitHub Releases 查看最新版本', updateCheck: '检查更新', updateChecking: '正在检查更新…', updateLatest: '已是最新版本 🌸', updateNewFmt: '新版本 {s} 已发布。要打开下载页面吗？', updateFail: '检查更新失败，请确认网络', updateBannerFmt: '新版本 {s} 已发布 🌸', updateInstall: '立即安装', updateDownloadingFmt: '正在下载新版本… {p}%', updateDlFail: '下载失败，将打开发布页面', updateReady: '下载完成 — 已打开安装界面', updatePerm: '请允许安装权限后再点横幅',
     infoRest: ' · Park Eun Bin Official Fan App &amp; Digital Frame<br>照片：内置4,461张档案 + 设备照片<br>BGM：内置170首 + 用户播放列表（设备/URL/Firebase）<br>聊天：Firebase实时连接',
     /* v2.0.4: 联系开发者 */
     contactCard: '💌 联系开发者', contactIdLab: 'ID', contactMailLab: '邮箱', contactTgLab: 'Telegram',
@@ -1308,7 +1308,7 @@ const I18N = {
     fadeToast: '切替間隔：{n}秒',
     wakeCard: '🔋 画面', wakeLab: '画面スリープ防止', wakeSub: 'Wake Lock — フレーム用途に推奨',
     wakeOnToast: '画面のスリープを防止します', wakeOffToast: '画面スリープ防止を解除しました',
-    infoCard: 'ℹ️ アプリ情報', updateLab: 'アップデート', updateSub: 'GitHub Releasesで最新版を確認します', updateCheck: '更新を確認', updateChecking: '更新を確認中…', updateLatest: '最新バージョンです 🌸', updateNewFmt: '新しいバージョン {s} があります。ダウンロードページを開きますか？', updateFail: '更新の確認に失敗しました。ネットワークを確認してください',
+    infoCard: 'ℹ️ アプリ情報', updateLab: 'アップデート', updateSub: 'GitHub Releasesで最新版を確認します', updateCheck: '更新を確認', updateChecking: '更新を確認中…', updateLatest: '最新バージョンです 🌸', updateNewFmt: '新しいバージョン {s} があります。ダウンロードページを開きますか？', updateFail: '更新の確認に失敗しました。ネットワークを確認してください', updateBannerFmt: '新しいバージョン {s} が出ました 🌸', updateInstall: '今すぐインストール', updateDownloadingFmt: '新バージョンをダウンロード中… {p}%', updateDlFail: 'ダウンロードに失敗しました。リリースページを開きます', updateReady: 'ダウンロード完了 — インストーラーを開きました', updatePerm: 'インストール許可を有効にして、もう一度バナーを押してください',
     infoRest: ' · Park Eun Bin Official Fan App &amp; Digital Frame<br>写真：内蔵アーカイブ4,461枚 + デバイス写真<br>BGM：内蔵アルバム170曲 + ユーザープレイリスト（デバイス/URL/Firebase）<br>チャット：Firebaseリアルタイム接続',
     /* v2.0.4: 開発者へのお問い合わせ */
     contactCard: '💌 開発者への連絡', contactIdLab: 'ID', contactMailLab: 'メール', contactTgLab: 'Telegram',
@@ -4215,8 +4215,14 @@ $('ctOpenMail').addEventListener('click', () => {
 });
 $('ctOpenTg').addEventListener('click', () => openContact(`https://t.me/${CONTACT.tg}`));
 
-/* ---------- v2.2.3: 업데이트 확인 — 포터블이라 자동 설치 대신 GitHub 릴리즈 최신 버전만 확인 ---------- */
+/* ---------- v2.2.4: 자동 업데이트 — 실행 시 조용히 확인, 새 버전이면 배너 ----------
+   - 최신/실패 시 아무것도 뜨지 않는다. 배너를 누르면 플랫폼별 설치 동작:
+     Android: EuniUpdate 플러그인이 APK 다운로드(진행률) 후 설치 화면 열기 (없으면 다운로드 링크 열기)
+     Windows 설치형: main이 새 Setup.exe 다운로드(진행률) 후 실행
+     Windows 포터블: 새 포터블 파일 다운로드 링크 열기
+   - 설정 정보란 "업데이트 확인" 버튼은 그대로 유지 */
 const UPDATE_API = 'https://api.github.com/repos/ldw0403-netizen/Park-Eun-bin-Digital-Frame/releases/latest';
+const UPDATE_PAGE = 'https://github.com/ldw0403-netizen/Park-Eun-bin-Digital-Frame/releases/latest';
 function cmpVer(a, b) {
   const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
   const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
@@ -4231,6 +4237,122 @@ function openUpdatePage(url) {
   const w = window.open(url, '_blank');
   if (!w) { try { window.location.href = url; } catch {} }
 }
+let updateFlavor = null;   /* 'portable' | 'installer' | null(Android/웹) */
+async function fetchLatestRelease() {
+  if (window.euni && typeof euni.updateCheck === 'function') {
+    const r = await euni.updateCheck();
+    if (!r || !r.ok || !r.tag) throw new Error('github ipc');
+    return { tag: r.tag, htmlUrl: r.htmlUrl || UPDATE_PAGE, assets: r.assets || [] };
+  }
+  const r = await wxGet(UPDATE_API, 10000);
+  if (!r.ok) throw new Error('github http ' + r.status);
+  const j = await r.json();
+  if (!j || !j.tag_name) throw new Error('github payload');
+  return {
+    tag: j.tag_name,
+    htmlUrl: j.html_url || UPDATE_PAGE,
+    assets: (Array.isArray(j.assets) ? j.assets : []).map(a => ({
+      name: a.name, url: a.browser_download_url, size: a.size,
+    })),
+  };
+}
+function pickUpdateAsset(assets) {
+  const list = assets || [];
+  if (IS_NATIVE) return list.find(a => /\.apk$/i.test(a.name)) || null;
+  if (updateFlavor === 'installer') {
+    return list.find(a => /setup.*\.exe$/i.test(a.name)) || list.find(a => /\.exe$/i.test(a.name)) || null;
+  }
+  return list.find(a => /windows.*\.exe$/i.test(a.name) && !/setup/i.test(a.name))
+    || list.find(a => /\.exe$/i.test(a.name)) || null;
+}
+let updateBannerEl = null, updateBusy = false, pendingUpdate = null;
+function hideUpdateBanner() { if (updateBannerEl) { updateBannerEl.remove(); updateBannerEl = null; } }
+function showUpdateBanner(latest) {
+  hideUpdateBanner();
+  pendingUpdate = latest;
+  const el = document.createElement('div');
+  el.id = 'updateBanner';
+  el.style.cssText = 'position:fixed;left:50%;top:calc(14px + var(--safe-t,0px));transform:translateX(-50%);z-index:300;'
+    + 'display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);padding:10px 12px 10px 16px;border-radius:999px;'
+    + 'background:linear-gradient(135deg,#ff7eb6,#ff4d8d);color:#fff;font-size:14px;font-weight:600;'
+    + 'box-shadow:0 8px 28px rgba(255,77,141,.45);cursor:pointer;';
+  const txt = document.createElement('span');
+  txt.id = 'updateBannerText';
+  txt.textContent = trf('updateBannerFmt', { s: latest.tag });
+  const btn = document.createElement('button');
+  btn.id = 'updateBannerBtn';
+  btn.textContent = tr('updateInstall');
+  btn.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#fff;color:#ff4d8d;'
+    + 'font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;';
+  const close = document.createElement('button');
+  close.id = 'updateBannerClose';
+  close.textContent = '✕';
+  close.setAttribute('aria-label', 'close');
+  close.style.cssText = 'border:0;background:transparent;color:#fff;font-size:14px;cursor:pointer;padding:2px 4px;';
+  close.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ls.set('updateDismissed', latest.tag);   /* 같은 버전은 다시 안 띄움 */
+    hideUpdateBanner();
+  });
+  el.appendChild(txt); el.appendChild(btn); el.appendChild(close);
+  el.addEventListener('click', () => startUpdateInstall());
+  document.body.appendChild(el);
+  updateBannerEl = el;
+}
+function setBannerProgress(pct) {
+  const txt = $('updateBannerText');
+  if (txt) txt.textContent = trf('updateDownloadingFmt', { p: Math.max(0, Math.min(100, Math.round(pct))) });
+}
+async function startUpdateInstall() {
+  if (updateBusy || !pendingUpdate) return;
+  const latest = pendingUpdate;
+  const asset = pickUpdateAsset(latest.assets);
+  /* Android: 네이티브 플러그인 다운로드 + 설치 화면 */
+  const UP = IS_NATIVE && window.Capacitor && window.Capacitor.Plugins
+    ? window.Capacitor.Plugins.EuniUpdate : null;
+  if (UP && asset) {
+    updateBusy = true;
+    try {
+      setBannerProgress(0);
+      const handle = await UP.addListener('progress', (v) => {
+        if (v && v.total > 0) setBannerProgress(v.received / v.total * 100);
+      });
+      try {
+        const r = await UP.downloadAndInstall({ url: asset.url, name: asset.name });
+        if (r && r.status === 'permission') { toast(tr('updatePerm'), 4200); }
+        else { toast(tr('updateReady'), 3600); hideUpdateBanner(); }
+      } finally { try { await handle.remove(); } catch {} }
+    } catch (e) {
+      console.warn('업데이트 다운로드 실패', e);
+      toast(tr('updateDlFail'), 3600);
+      openUpdatePage(asset.url);
+    } finally { updateBusy = false; }
+    return;
+  }
+  /* Windows 설치형: main 다운로드 + 설치 파일 실행 */
+  if (window.euni && updateFlavor === 'installer'
+      && typeof euni.downloadUpdate === 'function' && asset) {
+    updateBusy = true;
+    try {
+      setBannerProgress(0);
+      if (typeof euni.onUpdateProgress === 'function') {
+        euni.onUpdateProgress((v) => {
+          if (v && v.total > 0) setBannerProgress(v.received / v.total * 100);
+        });
+      }
+      const r = await euni.downloadUpdate(asset.url, asset.name);
+      if (r && r.ok) { toast(tr('updateReady'), 3600); hideUpdateBanner(); }
+      else throw new Error((r && r.error) || 'download');
+    } catch (e) {
+      console.warn('업데이트 다운로드 실패', e);
+      toast(tr('updateDlFail'), 3600);
+      openUpdatePage(latest.htmlUrl);
+    } finally { updateBusy = false; }
+    return;
+  }
+  /* 포터블/웹/플러그인 없음: 새 파일 다운로드 링크(없으면 릴리즈 페이지) 열기 */
+  openUpdatePage(asset ? asset.url : latest.htmlUrl);
+}
 let updateChecking = false;
 async function checkForUpdate() {
   if (updateChecking) return;
@@ -4239,14 +4361,14 @@ async function checkForUpdate() {
   if (btn) btn.disabled = true;
   toast(tr('updateChecking'), 3200);
   try {
-    const r = await wxGet(UPDATE_API, 10000);
-    if (!r.ok) throw new Error('github http ' + r.status);
-    const j = await r.json();
-    const tag = j && j.tag_name;
-    if (!tag) throw new Error('github payload');
-    if (cmpVer(tag, APP_VERSION) > 0) {
-      const url = j.html_url || 'https://github.com/ldw0403-netizen/Park-Eun-bin-Digital-Frame/releases/latest';
-      if (window.confirm(trf('updateNewFmt', { s: tag }))) openUpdatePage(url);
+    if (window.euni && typeof euni.getFlavor === 'function' && !updateFlavor) {
+      try { updateFlavor = await euni.getFlavor(); } catch {}
+    }
+    const latest = await fetchLatestRelease();
+    if (cmpVer(latest.tag, APP_VERSION) > 0) {
+      pendingUpdate = latest;
+      if (window.confirm(trf('updateNewFmt', { s: latest.tag }))) startUpdateInstall();
+      else showUpdateBanner(latest);
     } else {
       toast(tr('updateLatest'), 3200);
     }
@@ -4259,6 +4381,21 @@ async function checkForUpdate() {
   }
 }
 $('btnUpdateCheck').addEventListener('click', checkForUpdate);
+/* 실행 시 자동 체크: 새 버전일 때만 배너, 최신/실패는 조용히 */
+async function autoCheckUpdate() {
+  try {
+    if (window.euni && typeof euni.getFlavor === 'function') {
+      try { updateFlavor = await euni.getFlavor(); } catch {}
+    }
+    const latest = await fetchLatestRelease();
+    if (cmpVer(latest.tag, APP_VERSION) > 0 && ls.get('updateDismissed', '') !== latest.tag) {
+      showUpdateBanner(latest);
+    }
+  } catch (e) { /* 조용히 무시 */ }
+}
+setTimeout(autoCheckUpdate, 3500);
+window.__EU_UPDATE = { check: checkForUpdate, auto: autoCheckUpdate, showBanner: showUpdateBanner,
+  start: startUpdateInstall, flavor: () => updateFlavor };
 
 /* ---------- 기기 사진 / 음악 선택 + 영구 저장 ---------- */
 function readAsDataURL(f) {
