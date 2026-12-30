@@ -65,7 +65,7 @@ function createWindow() {
     minWidth: 360, minHeight: 240,
     backgroundColor: '#0b0b10',
     autoHideMenuBar: true,               // 메뉴바 숨김(Alt로 열림)
-    title: '💖EUNIVerse⭐ v2.2.4',
+    title: '💖EUNIVerse⭐ v2.2.5',
     icon: path.join(APP_ROOT, 'app_icon.png'),   /* v2.0.4: APK 홈 아이콘(APK ic_launcher 432px→256px) — 작업표시줄·창 아이콘. UI의 hero_logo.png(1024×338 배너)는 그대로 */
     fullscreen: true,                    // v2.0.3: 실행 시 화면보호기 모드(제목표시줄·작업표시줄 없음)
     fullscreenable: true,

@@ -1,5 +1,5 @@
 'use strict';
-/* EUNIVers v2.2.4 설치 프로그램 (Electron 기반 자체 설치기)
+/* EUNIVers v2.2.5 설치 프로그램 (Electron 기반 자체 설치기)
  * - 같은 폴더의 payload.zip을 %LOCALAPPDATA%\Programs\EUNIVers 에 풀어 설치
  * - 바탕화면/시작메뉴 바로가기, 제거 프로그램 등록, 완료 후 실행
  * - 서명 없음: 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있음
@@ -9,7 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
-const VERSION = '2.2.4';
+const VERSION = '2.2.5';
 const appDir = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
 const payloadZip = path.join(appDir, 'payload.zip');
 const destDir = path.join(process.env.LOCALAPPDATA || app.getPath('appData'),
@@ -100,13 +100,14 @@ async function install() {
     `foreach ($p in @(${q(path.join(desktop, 'EUNIVers.lnk'))}, ` +
     `${q(path.join(startMenu, 'EUNIVers.lnk'))})) { ` +
     `$s = $ws.CreateShortcut($p); $s.TargetPath = ${q(exe)}; ` +
-    `$s.WorkingDirectory = ${q(destDir)}; $s.Save() }; ` +
+    `$s.WorkingDirectory = ${q(destDir)}; ` +
+    `$s.IconLocation = ${q(path.join(destDir, 'app_icon.ico'))}; $s.Save() }; ` +
     `$s = $ws.CreateShortcut(${q(path.join(startMenu, 'EUNIVers 제거.lnk'))}); ` +
     `$s.TargetPath = ${q(uninstallCmd)}; $s.Save()`);
   const regKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EUNIVers';
   const regs = [
     ['DisplayName', 'EUNIVers'], ['DisplayVersion', VERSION],
-    ['DisplayIcon', exe], ['InstallLocation', destDir],
+    ['DisplayIcon', path.join(destDir, 'app_icon.ico')], ['InstallLocation', destDir],
     ['UninstallString', '"' + uninstallCmd + '"'],
     ['Publisher', '기쁜날의왈츠'],
   ];
