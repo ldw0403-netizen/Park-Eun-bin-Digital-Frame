@@ -13,14 +13,26 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const { prepareDestDir } = require('./cleanup');
-const { extractPayload } = require('./extract');
+const { extractPayload, probeCoreWritable } = require('./extract');
+const { selectKillTargets } = require('./processes');
 
 const VERSION = '2.2.7';
 const appDir = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
 const payloadZip = path.join(appDir, 'payload.zip');
-const destDir = path.join(process.env.LOCALAPPDATA || app.getPath('appData'),
-  'Programs', 'EUNIVers');
+const programsDir = path.join(process.env.LOCALAPPDATA || app.getPath('appData'),
+  'Programs');
+const defaultDestDir = path.join(programsDir, 'EUNIVers');
+let destDir = defaultDestDir;   /* 실제 설치 폴더 (폴백 시 바뀜) */
 let win = null;
+
+/* 설치 로그: 실패 시 어떤 파일이 어떤 오류로 막혔는지 남긴다 */
+const logPath = path.join(process.env.LOCALAPPDATA || app.getPath('appData'),
+  'EUNIVers_setup.log');
+function log(msg) {
+  const line = `[${new Date().toISOString()}] ${msg}\n`;
+  try { fs.appendFileSync(logPath, line, 'utf8'); } catch {}
+  console.log('[setup]', msg);
+}
 
 function send(channel, data) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
@@ -42,61 +54,106 @@ function ps(script) {
 const q = s => "'" + String(s).replace(/'/g, "''") + "'";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* 설치 폴더에서 실행 중인 프로세스 수 (본체+자식 프로세스 모두) */
-async function runningCount() {
+/* 전체 프로세스 목록 (pid/부모/실행경로/명령줄) */
+async function listProcesses() {
   const r = await ps(
-    `@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
-    `Where-Object { $_.ExecutablePath -and ` +
-    `$_.ExecutablePath.StartsWith(${q(destDir + path.sep)}, ` +
-    `[System.StringComparison]::OrdinalIgnoreCase) }).Count`);
-  const n = parseInt((r.out || '').trim(), 10);
-  return Number.isFinite(n) ? n : 0;
-}
-/* 설치 폴더에서 실행 중인 앱을 종료하고 실제로 사라질 때까지 기다린다 */
-async function killRunning() {
-  await ps(
     `Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
-    `Where-Object { $_.ExecutablePath -and ` +
-    `$_.ExecutablePath.StartsWith(${q(destDir + path.sep)}, ` +
-    `[System.StringComparison]::OrdinalIgnoreCase) } | ` +
-    `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
-  for (let i = 0; i < 20; i++) {
-    if ((await runningCount()) === 0) return;
-    await sleep(500);
+    `Select-Object @{n='pid';e={$_.ProcessId}},@{n='ppid';e={$_.ParentProcessId}},` +
+    `@{n='exe';e={$_.ExecutablePath}},@{n='cmd';e={$_.CommandLine}} | ` +
+    `ConvertTo-Json -Compress`);
+  try {
+    const parsed = JSON.parse(r.out || '[]');
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch { return []; }
+}
+/* 설치 폴더에서 실행 중인 앱(본체+숨은 자식)을 종료하고 사라질 때까지 대기.
+ * 설치기 자신과 조상 프로세스는 죽이지 않는다. */
+async function killRunning(dir) {
+  const targetDir = dir || destDir;
+  for (let round = 0; round < 3; round++) {
+    const procs = await listProcesses();
+    const targets = selectKillTargets(procs, targetDir, process.pid);
+    if (!targets.length) return;
+    log(`실행 중 프로세스 종료: ${targets.map(t => `${t.pid} ${t.exe || t.cmd || ''}`).join(' | ')}`);
+    for (const t of targets) {
+      await run('taskkill.exe', ['/PID', String(t.pid), '/T', '/F']);
+    }
+    for (let i = 0; i < 10; i++) {
+      await sleep(500);
+      const left = selectKillTargets(await listProcesses(), targetDir, process.pid);
+      if (!left.length) return;
+    }
   }
+  log('경고: 설치 폴더 프로세스가 아직 남아 있음');
 }
 
+/* 이전 설치 폴더(레지스트리)가 있으면 그곳을 우선 설치 대상으로 */
+async function previousInstallDir() {
+  const r = await run('reg.exe',
+    ['query', 'HKCU\\Software\\EUNIVers', '/v', 'InstallDir']);
+  const m = /InstallDir\s+REG_SZ\s+(.+)/.exec(r.out || '');
+  if (!m) return null;
+  const dir = m[1].trim();
+  if (dir.toLowerCase().startsWith(programsDir.toLowerCase() + path.sep) &&
+      fs.existsSync(dir)) return dir;
+  return null;
+}
+
+async function tryInstallTo(dir) {
+  log(`설치 시도: ${dir}`);
+  await killRunning(dir);
+  await prepareDestDir(dir, { onError: e => log('cleanup: ' + (e.message || e)) });
+  const probe = probeCoreWritable(dir);
+  if (!probe.ok) {
+    log(`핵심 파일 교체 불가 사전점검: ${probe.rel} ${probe.code} ${probe.message}`);
+    return { ok: false, coreFailed: [probe] };
+  }
+  const result = await extractPayload(payloadZip, dir, {
+    killRunning: () => killRunning(dir),
+    onError: e => log('extract: ' + (e.message || e)),
+    onProgress: frac => send('setup:status', {
+      text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)',
+      pct: Math.min(92, 5 + Math.round(frac * 87)),
+    }),
+  });
+  for (const f of result.failed) log(`교체 실패: ${f.rel} ${f.code} ${f.message}`);
+  if (result.coreFailed.length) return { ok: false, coreFailed: result.coreFailed };
+  if (!fs.existsSync(path.join(dir, 'EUNIers.exe'))) {
+    return { ok: false, coreFailed: [{ rel: 'EUNIers.exe', code: 'MISSING', message: '설치 후 실행 파일 없음' }] };
+  }
+  return { ok: true };
+}
 
 async function install() {
   if (!fs.existsSync(payloadZip)) {
     throw new Error('설치 파일을 찾지 못했어요. 설치 프로그램을 다시 받아 실행해 주세요.');
   }
+  log(`=== EUNIVers v${VERSION} 설치 시작 (setup exe: ${app.getPath('exe')}) ===`);
   send('setup:status', { text: '기존 실행 중인 앱 확인 중…', pct: 2 });
-  await killRunning();
-
-  send('setup:status', { text: '기존 설치 파일 정리 중…', pct: 4 });
-  await prepareDestDir(destDir, {
-    onError: e => console.error('[setup] cleanup:', e && e.message || e),
-  });
-
-  send('setup:status', { text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)', pct: 5 });
-  try {
-    await extractPayload(payloadZip, destDir, {
-      killRunning,
-      onError: e => console.error('[setup] extract:', e && e.message || e),
-      onProgress: frac => send('setup:status', {
-        text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)',
-        pct: Math.min(92, 5 + Math.round(frac * 87)),
-      }),
-    });
-  } catch (e) {
-    console.error('[setup] extract failed:', e);
-    if (e && /[가-힣]/.test(e.message)) throw e;
-    throw new Error('파일을 푸는 중에 문제가 생겼어요. ' +
-      '디스크 공간이 충분한지 확인하고 다시 시도해 주세요.');
+  const prev = await previousInstallDir();
+  const candidates = [];
+  for (const d of [prev, defaultDestDir,
+                   path.join(programsDir, 'EUNIVers_new'),
+                   path.join(programsDir, 'EUNIVers-' + Date.now())]) {
+    if (d && !candidates.includes(d)) candidates.push(d);
   }
-  if (!fs.existsSync(path.join(destDir, 'EUNIers.exe'))) {
-    throw new Error('설치가 제대로 끝나지 않았어요. 다시 시도해 주세요.');
+  let lastFail = null;
+  for (const dir of candidates) {
+    send('setup:status', { text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)', pct: 5 });
+    const r = await tryInstallTo(dir);
+    if (r.ok) { destDir = dir; lastFail = null; break; }
+    lastFail = r.coreFailed;
+    log(`폴더 폴백: ${dir} 실패 (${lastFail.map(f => f.rel + ' ' + f.code).join(', ')})`);
+    send('setup:status', { text: '기존 폴더가 잠겨 있어 새 폴더에 설치 중…', pct: 5 });
+  }
+  if (lastFail) {
+    const detail = lastFail.map(f => `${f.rel} (${f.code})`).join(', ');
+    throw new Error(`기존 설치 파일을 교체하지 못했어요: ${detail}. ` +
+      `설치 로그: ${logPath}`);
+  }
+  if (destDir !== defaultDestDir) {
+    log(`새 폴더에 설치 완료: ${destDir} (옛 폴더 정리는 뒤에서 시도)`);
+    prepareDestDir(defaultDestDir, { onError: () => {} }).catch(() => {});
   }
 
   send('setup:status', { text: '바로가기와 제거 정보 등록 중…', pct: 95 });
@@ -143,6 +200,7 @@ async function install() {
     '/d', '921600', '/f']);
   await run('reg.exe', ['add', 'HKCU\\Software\\EUNIVers', '/v', 'InstallDir',
     '/t', 'REG_SZ', '/d', destDir, '/f']);
+  log(`설치 완료: ${destDir}`);
   send('setup:status', { text: '설치 완료', pct: 100, done: true });
   return { ok: true, destDir };
 }

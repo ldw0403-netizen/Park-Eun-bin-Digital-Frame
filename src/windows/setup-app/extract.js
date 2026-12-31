@@ -1,11 +1,12 @@
 'use strict';
 /* payload.zip을 파일 단위로 덮어쓰며 푼다 (재설치 대비)
- * - 기존 설치 폴더를 통째로 지우거나 이름 바꾸지 않는다. 지워지지 않는
- *   잔여 파일(잠긴 파일, 탐색기/백신이 잡은 핸들 등)이 있어도 설치를 막지 않는다.
- * - 각 파일은 임시 파일(.euni-new)에 먼저 풀고, 기존 파일을 지운 뒤 교체한다.
- *   기존 파일 삭제가 막히면 옆으로 이름 바꿔 치우고 교체한다(실행 중 exe도
- *   Windows에서는 이름 변경이 된다). 그래도 막힌 파일만 모아 재시도한다.
- * - 핵심 파일(EUNIers.exe, resources/app.asar 등)이 끝내 교체되지 않을 때만 실패.
+ * - 기존 설치 폴더를 통째로 지우거나 이름 바꾸지 않는다.
+ * - 각 파일은 임시 파일(.euni-new)에 한 번만 풀고, 교체(swap)만 여러 번
+ *   재시도한다. 핵심 파일(app.asar 714MB 등)은 푼 직후 백신 검사가
+ *   파일을 잡아 이름변경이 잠깐 막힐 수 있는데, 예전 코드는 실패할 때마다
+ *   714MB를 처음부터 다시 풀며 재시도 횟수를 소모했다.
+ * - 교체 실패는 파일명+오류 코드와 함께 모아 반환한다. 핵심 파일 실패 시
+ *   중단 여부는 호출자(main)가 정한다(새 폴더 폴백).
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,7 +48,6 @@ function readEntries(zipPath, f) {
       entries.push({ name, method, compSize, size: sizeU, localOff });
       o += 46 + nameLen + extraLen + commentLen;
     }
-    /* 로컬 헤더 길이만큼 데이터 시작 위치 계산 */
     for (const e of entries) {
       const lh = Buffer.alloc(30);
       f.readSync(fd, lh, 0, 30, e.localOff);
@@ -67,19 +67,40 @@ async function extractOne(zipPath, entry, tmpPath, f) {
   else throw new Error('unsupported zip method ' + entry.method + ' ' + entry.name);
 }
 
-/* tmpPath를 target 자리로 교체. 성공 true, 잠겨서 못 바꾸면 false */
-function swapIn(tmpPath, target, f, onError) {
-  try { f.rmSync(target, { force: true }); } catch (e) { onError && onError(e); }
-  try { f.renameSync(tmpPath, target); return true; }
-  catch (e) { onError && onError(e); }
-  /* 삭제가 막힌 기존 파일을 옆으로 치우고 다시 교체 (폴더 이름변경 아님) */
+function errInfo(e) {
+  return { code: (e && e.code) || 'UNKNOWN', message: String((e && e.message) || e) };
+}
+
+/* tmpPath를 target 자리로 교체 한 번 시도. {ok, error} 반환 */
+function swapOnce(tmpPath, target, f) {
+  let lastErr = null;
+  try { f.chmodSync(target, 0o666); } catch {}
+  try { f.rmSync(target, { force: true }); } catch (e) { lastErr = e; }
+  try { f.renameSync(tmpPath, target); return { ok: true }; }
+  catch (e) { lastErr = e; }
+  /* 삭제가 막힌 기존 파일을 옆으로 치우고 교체 (실행 중 exe도 이름변경 가능) */
   const aside = target + '.old-' + Date.now();
   try {
     f.renameSync(target, aside);
     f.renameSync(tmpPath, target);
-    try { f.rmSync(aside, { force: true }); } catch (e) { onError && onError(e); }
-    return true;
-  } catch (e) { onError && onError(e); return false; }
+    try { f.rmSync(aside, { force: true }); } catch {}
+    return { ok: true };
+  } catch (e) { return { ok: false, error: errInfo(e || lastErr) }; }
+}
+
+/* 교체만 백오프 재시도 (백신 검사 등 일시 잠금 대비). 다시 풀지 않는다 */
+async function swapIn(tmpPath, target, f, deps) {
+  const delays = deps.swapDelays || [0, 500, 1000, 2000, 3000, 5000];
+  let res = { ok: false, error: { code: 'UNKNOWN', message: '' } };
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i]) await (deps.sleep || sleep)(delays[i]);
+    res = swapOnce(tmpPath, target, f);
+    if (res.ok) return res;
+    if (deps.onError) deps.onError(new Error(
+      `swap fail ${target} try${i + 1} ${res.error.code}: ${res.error.message}`));
+    if (i === 1 && deps.killRunning) { try { await deps.killRunning(); } catch {} }
+  }
+  return res;
 }
 
 async function extractPayload(zipPath, destDir, deps = {}) {
@@ -93,31 +114,48 @@ async function extractPayload(zipPath, destDir, deps = {}) {
   for (const entry of entries) {
     const rel = entry.name.replace(/\\/g, '/');
     const target = path.join(destDir, ...rel.split('/'));
-    if (!target.startsWith(destDir + path.sep)) continue; /* 경로 이탈 방지 */
+    if (!target.startsWith(destDir + path.sep)) continue;
     f.mkdirSync(path.dirname(target), { recursive: true });
     const tmpPath = target + '.euni-new';
-    let ok = false;
-    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-      try {
-        await extractOne(zipPath, entry, tmpPath, f);
-        ok = swapIn(tmpPath, target, f, deps.onError);
-      } catch (e) { deps.onError && deps.onError(e); ok = false; }
-      if (!ok) {
-        try { f.rmSync(tmpPath, { force: true }); } catch {}
-        if (deps.killRunning) await deps.killRunning();
-        await (deps.sleep || sleep)(deps.delayMs != null ? deps.delayMs : 600);
-      }
+    let failure = null;
+    try {
+      await extractOne(zipPath, entry, tmpPath, f);
+      const res = await swapIn(tmpPath, target, f, deps);
+      if (!res.ok) failure = res.error;
+    } catch (e) {
+      failure = errInfo(e);
+      if (deps.onError) deps.onError(e);
     }
-    if (!ok) failed.push(rel);
+    if (failure) {
+      failed.push({ rel, code: failure.code, message: failure.message });
+      try { f.rmSync(tmpPath, { force: true }); } catch {}
+    }
     done += entry.size;
     if (deps.onProgress) deps.onProgress(done / total, rel);
   }
-  const coreFailed = failed.filter(n => CORE.has(n));
-  if (coreFailed.length) {
-    throw new Error('기존 설치 파일을 교체하지 못했어요. ' +
-      'EUNIVers가 실행 중이면 완전히 닫은 뒤 다시 시도해 주세요.');
-  }
-  return { entries: entries.length, failed };
+  const coreFailed = failed.filter(x => CORE.has(x.rel));
+  return { entries: entries.length, failed, coreFailed };
 }
 
-module.exports = { extractPayload, readEntries, swapIn };
+/* 핵심 파일 교체 가능 여부 사전 점검: 이름변경 왕복이 되는지 본다.
+ * 안 되면 호출자가 새 폴더로 바로 폴백해 900MB를 헛풀지 않는다. */
+function probeCoreWritable(destDir, deps = {}) {
+  const f = deps.fs || fs;
+  for (const rel of CORE) {
+    const target = path.join(destDir, ...rel.split('/'));
+    if (!f.existsSync(target)) continue;
+    const probe = target + '.euni-probe';
+    try {
+      try { f.chmodSync(target, 0o666); } catch {}
+      f.renameSync(target, probe);
+      f.renameSync(probe, target);
+    } catch (e) {
+      /* 왕복 실패: 치워진 상태면 되돌리기 시도 */
+      try { if (!f.existsSync(target) && f.existsSync(probe)) f.renameSync(probe, target); } catch {}
+      return { ok: false, rel, ...errInfo(e) };
+    }
+  }
+  return { ok: true };
+}
+
+module.exports = { extractPayload, readEntries, swapOnce, probeCoreWritable, CORE };
