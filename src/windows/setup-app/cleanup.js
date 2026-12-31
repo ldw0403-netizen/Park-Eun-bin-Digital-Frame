@@ -1,43 +1,35 @@
 'use strict';
-/* 기존 설치 폴더 정리 (재설치/덮어쓰기 대비)
- * - 실행 중인 앱 종료를 기다린 뒤, 비어 있지 않은 폴더(resources 등)도
- *   재귀 삭제를 여러 번 재시도한다 (파일 잠금·백신 검사로 인한 ENOTEMPTY 방지)
- * - 그래도 못 지우면 폴더 이름을 바꿔 옆으로 치우고 새 폴더에 설치한다.
- *   치워 둔 옛 폴더는 뒤에서 천천히 지우며, 실패해도 설치는 계속된다.
+/* 설치 전 준비: 폴더를 비우지 않는다.
+ * 예전 방식(폴더 통째 재귀 삭제 → 실패 시 폴더 이름변경)은 실행 중이 아니어도
+ * 탐색기/백신/검색 인덱서가 잡은 핸들 하나 때문에 삭제와 이름변경이 둘 다
+ * 막혀 설치가 중단됐다. 이제 설치는 extract.js가 파일 단위로 덮어쓰므로,
+ * 여기서는 폴더 생성과 옛 잔여물(.old-*, .euni-new) 정리 시도만 하고
+ * 정리 실패는 절대 설치를 막지 않는다.
  */
 const fs = require('fs');
 const path = require('path');
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function entriesOf(dir, f) {
   try { return f.readdirSync(dir); } catch { return []; }
 }
 
-/* destDir 안의 모든 항목을 재귀 삭제. 전부 지워졌으면 true */
-async function clearDir(destDir, deps) {
-  const f = deps.fs || fs;
-  const attempts = deps.attempts || 8;
-  for (let i = 0; i < attempts; i++) {
-    const names = entriesOf(destDir, f);
-    if (names.length === 0) return true;
-    for (const name of names) {
-      try {
-        f.rmSync(path.join(destDir, name),
-          { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
-      } catch (e) { deps.onError && deps.onError(e); }
+function sweepOld(dir, f, onError, depth) {
+  for (const name of entriesOf(dir, f)) {
+    const p = path.join(dir, name);
+    let st;
+    try { st = f.statSync(p); } catch { continue; }
+    if (st.isDirectory()) {
+      if (depth < 2) sweepOld(p, f, onError, depth + 1);
+    } else if (name.includes('.old-') || name.endsWith('.euni-new')) {
+      try { f.rmSync(p, { force: true }); } catch (e) { onError && onError(e); }
     }
-    if (entriesOf(destDir, f).length === 0) return true;
-    if (deps.killRunning) await deps.killRunning(); /* 잠근 프로세스 다시 종료 */
-    await (deps.sleep || sleep)(deps.delayMs != null ? deps.delayMs : 700);
   }
-  return entriesOf(destDir, f).length === 0;
 }
 
-/* 설치 전 destDir를 비운다. 반환: { renamedOld: string|null } */
 async function prepareDestDir(destDir, deps = {}) {
   const f = deps.fs || fs;
-  /* 예전에 치워 둔 옛 폴더(.old-*)가 남아 있으면 먼저 정리 시도 */
+  f.mkdirSync(destDir, { recursive: true });
+  /* 예전 버전이 치워 둔 폴더(EUNIVers.old-*)와 파일 잔여물 정리 시도 (실패 무시) */
   const parent = path.dirname(destDir);
   const base = path.basename(destDir);
   for (const name of entriesOf(parent, f)) {
@@ -46,32 +38,8 @@ async function prepareDestDir(destDir, deps = {}) {
       catch (e) { deps.onError && deps.onError(e); }
     }
   }
-  f.mkdirSync(destDir, { recursive: true });
-  if (entriesOf(destDir, f).length === 0) return { renamedOld: null };
-
-  if (await clearDir(destDir, deps)) return { renamedOld: null };
-
-  /* 삭제가 계속 막히면 폴더째 옆으로 치우고 새로 만든다 */
-  const oldDir = destDir + '.old-' + Date.now();
-  try {
-    f.renameSync(destDir, oldDir);
-  } catch (e) {
-    deps.onError && deps.onError(e);
-    throw new Error('기존 설치 파일을 정리하지 못했어요. ' +
-      'EUNIVers가 실행 중이면 완전히 닫은 뒤 다시 시도해 주세요.');
-  }
-  f.mkdirSync(destDir, { recursive: true });
-  /* 치워 둔 폴더는 뒤에서 재시도하며 삭제 (설치를 막지 않음) */
-  (async () => {
-    for (let i = 0; i < 20; i++) {
-      try {
-        f.rmSync(oldDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
-        if (!f.existsSync(oldDir)) return;
-      } catch (e) { deps.onError && deps.onError(e); }
-      await (deps.sleep || sleep)(3000);
-    }
-  })();
-  return { renamedOld: oldDir };
+  sweepOld(destDir, f, deps.onError, 0);
+  return { renamedOld: null };
 }
 
-module.exports = { prepareDestDir, clearDir };
+module.exports = { prepareDestDir };

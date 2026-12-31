@@ -3,8 +3,8 @@
  * - 화면은 Bining/MyAlbum(NSIS MUI 마법사)과 같은 결: 환영 → 설치 위치 →
  *   설치 중 → 완료, 이전/다음/취소 버튼. 색과 로고만 EUNIVers 것 유지
  * - 같은 폴더의 payload.zip을 %LOCALAPPDATA%\Programs\EUNIVers 에 풀어 설치
- * - 재설치 시 기존 폴더(resources 등)를 재귀 삭제·재시도하고, 막히면
- *   폴더를 옆으로 치워 설치를 계속한다 (cleanup.js)
+ * - 재설치 시 폴더를 지우지 않고 파일 단위로 덮어쓴다 (extract.js).
+ *   지워지지 않는 잔여 파일이 있어도 설치를 막지 않는다
  * - 바탕화면/시작메뉴 바로가기, 제거 프로그램 등록, 완료 후 실행
  * - 서명 없음: 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있음
  */
@@ -13,6 +13,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const { prepareDestDir } = require('./cleanup');
+const { extractPayload } = require('./extract');
 
 const VERSION = '2.2.7';
 const appDir = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
@@ -65,16 +66,6 @@ async function killRunning() {
   }
 }
 
-function dirSize(dir) {
-  let total = 0;
-  try {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
-      total += e.isDirectory() ? dirSize(p) : fs.statSync(p).size;
-    }
-  } catch {}
-  return total;
-}
 
 async function install() {
   if (!fs.existsSync(payloadZip)) {
@@ -85,22 +76,22 @@ async function install() {
 
   send('setup:status', { text: '기존 설치 파일 정리 중…', pct: 4 });
   await prepareDestDir(destDir, {
-    killRunning,
     onError: e => console.error('[setup] cleanup:', e && e.message || e),
   });
 
   send('setup:status', { text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)', pct: 5 });
-  const expected = 945 * 1024 * 1024;
-  const timer = setInterval(() => {
-    const pct = Math.min(92, 5 + Math.round(dirSize(destDir) / expected * 87));
-    send('setup:status', { text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)', pct });
-  }, 1500);
-  const unzip = await ps(
-    `Add-Type -AssemblyName System.IO.Compression.FileSystem; ` +
-    `[System.IO.Compression.ZipFile]::ExtractToDirectory(${q(payloadZip)}, ${q(destDir)})`);
-  clearInterval(timer);
-  if (unzip.code !== 0) {
-    console.error('[setup] unzip:', unzip.err);
+  try {
+    await extractPayload(payloadZip, destDir, {
+      killRunning,
+      onError: e => console.error('[setup] extract:', e && e.message || e),
+      onProgress: frac => send('setup:status', {
+        text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)',
+        pct: Math.min(92, 5 + Math.round(frac * 87)),
+      }),
+    });
+  } catch (e) {
+    console.error('[setup] extract failed:', e);
+    if (e && /[가-힣]/.test(e.message)) throw e;
     throw new Error('파일을 푸는 중에 문제가 생겼어요. ' +
       '디스크 공간이 충분한지 확인하고 다시 시도해 주세요.');
   }
