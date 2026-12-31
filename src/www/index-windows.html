@@ -712,7 +712,7 @@
       </div>
       <div class="card">
         <h3 data-i18n="infoCard">ℹ️ 앱 정보</h3>
-        <div class="info-line">💖EUNIVerse⭐ <b id="verText">v2.2.6</b><span data-i18n-html="infoRest"> · Park Eun Bin Official Fan App &amp; Digital Frame<br>사진 제공: 내장 아카이브 4,461장 + 기기 사진<br>BGM: 기본 앨범 170곡 내장 + 사용자 플레이리스트(기기/URL/Firebase)<br>채팅: Firebase 실시간 서버 연동</span></div>
+        <div class="info-line">💖EUNIVerse⭐ <b id="verText">v2.2.7</b><span data-i18n-html="infoRest"> · Park Eun Bin Official Fan App &amp; Digital Frame<br>사진 제공: 내장 아카이브 4,461장 + 기기 사진<br>BGM: 기본 앨범 170곡 내장 + 사용자 플레이리스트(기기/URL/Firebase)<br>채팅: Firebase 실시간 서버 연동</span></div>
         <div class="row" style="margin-top:12px;">
           <div><div class="lab" data-i18n="updateLab">업데이트</div><div class="sub" data-i18n="updateSub">GitHub 릴리즈에서 최신 버전을 확인합니다</div></div>
           <button class="sbtn pink" id="btnUpdateCheck" data-i18n="updateCheck">업데이트 확인</button>
@@ -856,7 +856,7 @@ window.addEventListener('unhandledrejection', function(e){
    (Global: ko/en/zh/ja · 실시간 채팅 알람 뱃지 + 글래스 드로어)
    ================================================================ */
 /* v2.0.2: 반응형 전면 적용 — 모든 Android 휴대폰·태블릿 화면 적응형 레이아웃 (기존 기능·날씨 로직 유지) */
-const APP_VERSION = '2.2.6';   /* v2.0.6: WinRT Geolocator 버그 수정(PositionStatus·AsTask) + OS 위치 5분 캐시 + IP 제공자 7곳 교차 검증 · v2.0.5: 위치 폴백 체인 구조 */
+const APP_VERSION = '2.2.7';   /* v2.0.6: WinRT Geolocator 버그 수정(PositionStatus·AsTask) + OS 위치 5분 캐시 + IP 제공자 7곳 교차 검증 · v2.0.5: 위치 폴백 체인 구조 */
 const CAFE_URL = 'https://cafe.daum.net/parkeunbinofficial/aPW7';
 /* v1.9.2: aPW7은 calendar(boardType=Q) 게시판 — 모바일 JSON API 베이스 URL 신설 */
 const CAFE_M_URL = 'https://m.cafe.daum.net/parkeunbinofficial/aPW7';
@@ -4215,7 +4215,7 @@ $('ctOpenMail').addEventListener('click', () => {
 });
 $('ctOpenTg').addEventListener('click', () => openContact(`https://t.me/${CONTACT.tg}`));
 
-/* ---------- v2.2.6: 자동 업데이트 — 실행 시 조용히 확인, 새 버전이면 배너 ----------
+/* ---------- v2.2.7: 자동 업데이트 — 실행 시 조용히 확인, 새 버전이면 배너 ----------
    - 최신/실패 시 아무것도 뜨지 않는다. 배너를 누르면 플랫폼별 설치 동작:
      Android: EuniUpdate 플러그인이 APK 다운로드(진행률) 후 설치 화면 열기
      Windows 설치형: main이 새 Setup.exe 다운로드(진행률) 후 실행
@@ -4323,7 +4323,7 @@ async function startUpdateInstall() {
   }
   /* Windows 설치형·포터블: main 내부 다운로드 + 실행 */
   if (window.euni && typeof euni.downloadUpdate === 'function' && asset) {
-    /* v2.2.6: 설치형·포터블 모두 앱 내부 다운로드 후 실행 (브라우저로 나가지 않음) */
+    /* v2.2.7: 설치형·포터블 모두 앱 내부 다운로드 후 실행 (브라우저로 나가지 않음) */
     updateBusy = true;
     try {
       setBannerProgress(0);

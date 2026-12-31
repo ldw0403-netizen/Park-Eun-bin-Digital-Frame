@@ -1,6 +1,6 @@
 'use strict';
-/* 은니버스(EUNIers) v2.2.6 — Windows 포터블/설치형(화면보호기 스타일) Electron 메인 프로세스
- * - v2.2.6: 실행 시 자동 업데이트 체크(배너) + 설치형·포터블 모두 앱 내부 다운로드 후 실행
+/* 은니버스(EUNIers) v2.2.7 — Windows 포터블/설치형(화면보호기 스타일) Electron 메인 프로세스
+ * - v2.2.7: 실행 시 자동 업데이트 체크(배너) + 설치형·포터블 모두 앱 내부 다운로드 후 실행
  *   (릴리즈 페이지/브라우저로 나가지 않음. 포터블은 새 파일을 받아 실행하고 기존 앱 종료)
  *   포터블/설치형 구분은 asar 안 build-flavor.json {flavor:'portable'|'installer'}
  *
@@ -66,7 +66,7 @@ function createWindow() {
     minWidth: 360, minHeight: 240,
     backgroundColor: '#0b0b10',
     autoHideMenuBar: true,               // 메뉴바 숨김(Alt로 열림)
-    title: '💖EUNIVerse⭐ v2.2.6',
+    title: '💖EUNIVerse⭐ v2.2.7',
     icon: path.join(APP_ROOT, 'app_icon.png'),   /* v2.0.4: APK 홈 아이콘(APK ic_launcher 432px→256px) — 작업표시줄·창 아이콘. UI의 hero_logo.png(1024×338 배너)는 그대로 */
     fullscreen: true,                    // v2.0.3: 실행 시 화면보호기 모드(제목표시줄·작업표시줄 없음)
     fullscreenable: true,
@@ -163,7 +163,7 @@ function wireIpc() {
       } finally { clearTimeout(t); }
     } catch { return { ok: false, status: 0 }; }
   });
-  /* v2.2.6: 자동 업데이트 내부 처리 — 설치형·포터블 모두 새 .exe를 앱 안에서 받아 실행한다.
+  /* v2.2.7: 자동 업데이트 내부 처리 — 설치형·포터블 모두 새 .exe를 앱 안에서 받아 실행한다.
      릴리즈 페이지/브라우저로 나가지 않는다. GitHub 릴리즈 자산 호스트만 허용하고,
      진행률은 euni:update-progress 이벤트로 렌더러 배너에 표시한다.
      - 설치형: 다운로드 폴더에 받은 Setup.exe 실행 (설치기가 기존 앱 종료 후 덮어씀)

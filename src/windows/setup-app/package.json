@@ -1,8 +1,8 @@
 {
   "name": "euniverse-setup",
   "productName": "EUNIVers Setup",
-  "version": "2.2.6",
-  "description": "EUNIVers v2.2.6 설치 프로그램",
+  "version": "2.2.7",
+  "description": "EUNIVers v2.2.7 설치 프로그램",
   "main": "main.js",
   "author": "기쁜날의왈츠",
   "license": "Proprietary",

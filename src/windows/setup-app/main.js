@@ -1,15 +1,20 @@
 'use strict';
-/* EUNIVers v2.2.6 설치 프로그램 (Electron 기반 자체 설치기)
+/* EUNIVers v2.2.7 설치 프로그램 (Electron 기반 자체 설치기)
+ * - 화면은 Bining/MyAlbum(NSIS MUI 마법사)과 같은 결: 환영 → 설치 위치 →
+ *   설치 중 → 완료, 이전/다음/취소 버튼. 색과 로고만 EUNIVers 것 유지
  * - 같은 폴더의 payload.zip을 %LOCALAPPDATA%\Programs\EUNIVers 에 풀어 설치
+ * - 재설치 시 기존 폴더(resources 등)를 재귀 삭제·재시도하고, 막히면
+ *   폴더를 옆으로 치워 설치를 계속한다 (cleanup.js)
  * - 바탕화면/시작메뉴 바로가기, 제거 프로그램 등록, 완료 후 실행
  * - 서명 없음: 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있음
  */
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { prepareDestDir } = require('./cleanup');
 
-const VERSION = '2.2.6';
+const VERSION = '2.2.7';
 const appDir = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
 const payloadZip = path.join(appDir, 'payload.zip');
 const destDir = path.join(process.env.LOCALAPPDATA || app.getPath('appData'),
@@ -34,6 +39,31 @@ function ps(script) {
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]);
 }
 const q = s => "'" + String(s).replace(/'/g, "''") + "'";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* 설치 폴더에서 실행 중인 프로세스 수 (본체+자식 프로세스 모두) */
+async function runningCount() {
+  const r = await ps(
+    `@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
+    `Where-Object { $_.ExecutablePath -and ` +
+    `$_.ExecutablePath.StartsWith(${q(destDir + path.sep)}, ` +
+    `[System.StringComparison]::OrdinalIgnoreCase) }).Count`);
+  const n = parseInt((r.out || '').trim(), 10);
+  return Number.isFinite(n) ? n : 0;
+}
+/* 설치 폴더에서 실행 중인 앱을 종료하고 실제로 사라질 때까지 기다린다 */
+async function killRunning() {
+  await ps(
+    `Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
+    `Where-Object { $_.ExecutablePath -and ` +
+    `$_.ExecutablePath.StartsWith(${q(destDir + path.sep)}, ` +
+    `[System.StringComparison]::OrdinalIgnoreCase) } | ` +
+    `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+  for (let i = 0; i < 20; i++) {
+    if ((await runningCount()) === 0) return;
+    await sleep(500);
+  }
+}
 
 function dirSize(dir) {
   let total = 0;
@@ -47,21 +77,19 @@ function dirSize(dir) {
 }
 
 async function install() {
-  if (!fs.existsSync(payloadZip)) throw new Error('payload.zip 없음');
+  if (!fs.existsSync(payloadZip)) {
+    throw new Error('설치 파일을 찾지 못했어요. 설치 프로그램을 다시 받아 실행해 주세요.');
+  }
   send('setup:status', { text: '기존 실행 중인 앱 확인 중…', pct: 2 });
-  /* 설치 폴더에서 실행 중인 EUNIVers만 종료 (설치기 자신은 캐시 폴더라 제외) */
-  await ps(
-    `Get-Process EUNIers -ErrorAction SilentlyContinue | ` +
-    `Where-Object { $_.Path -and $_.Path.StartsWith(${q(destDir)}) } | ` +
-    `Stop-Process -Force`);
-  await new Promise(r => setTimeout(r, 800));
+  await killRunning();
+
+  send('setup:status', { text: '기존 설치 파일 정리 중…', pct: 4 });
+  await prepareDestDir(destDir, {
+    killRunning,
+    onError: e => console.error('[setup] cleanup:', e && e.message || e),
+  });
 
   send('setup:status', { text: '파일 설치 중… (사진·음악 포함이라 조금 걸려요)', pct: 5 });
-  fs.mkdirSync(destDir, { recursive: true });
-  /* 기존 프로그램 파일 정리 (사용자 설정은 %APPDATA%라 건드리지 않음) */
-  for (const name of fs.readdirSync(destDir)) {
-    fs.rmSync(path.join(destDir, name), { recursive: true, force: true });
-  }
   const expected = 945 * 1024 * 1024;
   const timer = setInterval(() => {
     const pct = Math.min(92, 5 + Math.round(dirSize(destDir) / expected * 87));
@@ -71,8 +99,14 @@ async function install() {
     `Add-Type -AssemblyName System.IO.Compression.FileSystem; ` +
     `[System.IO.Compression.ZipFile]::ExtractToDirectory(${q(payloadZip)}, ${q(destDir)})`);
   clearInterval(timer);
-  if (unzip.code !== 0) throw new Error('압축 해제 실패: ' + unzip.err.slice(0, 300));
-  if (!fs.existsSync(path.join(destDir, 'EUNIers.exe'))) throw new Error('설치 확인 실패');
+  if (unzip.code !== 0) {
+    console.error('[setup] unzip:', unzip.err);
+    throw new Error('파일을 푸는 중에 문제가 생겼어요. ' +
+      '디스크 공간이 충분한지 확인하고 다시 시도해 주세요.');
+  }
+  if (!fs.existsSync(path.join(destDir, 'EUNIers.exe'))) {
+    throw new Error('설치가 제대로 끝나지 않았어요. 다시 시도해 주세요.');
+  }
 
   send('setup:status', { text: '바로가기와 제거 정보 등록 중…', pct: 95 });
   const exe = path.join(destDir, 'EUNIers.exe');
@@ -118,14 +152,15 @@ async function install() {
     '/d', '921600', '/f']);
   await run('reg.exe', ['add', 'HKCU\\Software\\EUNIVers', '/v', 'InstallDir',
     '/t', 'REG_SZ', '/d', destDir, '/f']);
-  send('setup:status', { text: '설치 완료 🌸', pct: 100, done: true });
+  send('setup:status', { text: '설치 완료', pct: 100, done: true });
   return { ok: true, destDir };
 }
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 560, height: 430, resizable: false, autoHideMenuBar: true,
-    title: 'EUNIVers 설치 v' + VERSION,
+    width: 660, height: 500, useContentSize: true,
+    resizable: false, maximizable: false, autoHideMenuBar: true,
+    title: 'EUNIVers 설치',
     icon: path.join(__dirname, 'app_icon.png'),
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -140,8 +175,11 @@ app.whenReady().then(() => {
   ipcMain.handle('setup:install', async () => {
     try { return await install(); }
     catch (e) {
-      send('setup:status', { text: '설치 실패: ' + String(e && e.message || e), pct: 0, error: true });
-      return { ok: false, error: String(e && e.message || e) };
+      console.error('[setup] install failed:', e);
+      const msg = (e && /[가-힣]/.test(e.message)) ? e.message
+        : '설치 중에 문제가 생겼어요. EUNIVers가 실행 중이면 닫고 다시 시도해 주세요.';
+      send('setup:status', { text: msg, pct: 0, error: true });
+      return { ok: false, error: msg };
     }
   });
   ipcMain.handle('setup:launch', async () => {
